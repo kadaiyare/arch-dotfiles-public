@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Latte Glass
+Description=White frosted glass matching the Catppuccin Latte Hyprlock screen
+Author=Arch Dotfiles
+License=MIT
+Type=sddm-theme
+Version=1.0
+ConfigFile=theme.conf
+MainScript=Main.qml
+Theme-Id=latte-glass
+Theme-API=2.0
+QtVersion=6

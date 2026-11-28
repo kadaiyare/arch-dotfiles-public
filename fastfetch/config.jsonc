@@ -1,0 +1,128 @@
+//   _____ _____ _____ _____ _____ _____ _____ _____ _____
+//  |   __|  _  |   __|_   _|   __|   __|_   _|     |  |  |
+//  |   __|     |__   | | | |   __|   __| | | |   --|     |
+//  |__|  |__|__|_____| |_| |__|  |_____| |_| |_____|__|__|  ARCH
+//
+//  by Bina
+
+// execute with: fastfetch --colors-block-range-start 9 --colors-block-width 3
+
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "source": "~/.config/fastfetch/logos/arch-braille-rainbow.txt",
+    "type": "file",
+    "padding": {
+      "top": 0,
+      "right": 3,
+    },
+    "color": {
+      "1": "#EA76CB", // Catppuccin Latte Pink
+      "2": "#DD7878", // Catppuccin Latte Flamingo
+      "3": "#D20F39", // Catppuccin Latte Red
+      "4": "#E64553", // Catppuccin Latte Maroon
+      "5": "#FE640B", // Catppuccin Latte Peach
+      "6": "#DF8E1D", // Catppuccin Latte Yellow
+      "7": "#40A02B", // Catppuccin Latte Green
+    },
+  },
+  "display": {
+    "separator": " ",
+    "color": {
+      "output": "#4C4F69", // Catppuccin Latte Text
+      "title": "#DD7878", // Catppuccin Latte Flamingo
+    },
+  },
+  "modules": [
+    {
+      "type": "title",
+      "keyWidth": 10,
+    },
+    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;221;120;120}┌──────────────────────────────┐{#}",
+    },
+    {
+      "type": "os",
+      "key": " ",
+      "keyColor": "#DD7878", // Catppuccin Latte Flamingo
+    },
+    {
+      "type": "host",
+      "key": " ",
+      "keyColor": "#DD7878",
+      "format": "{3}",
+    },
+    {
+      "type": "kernel",
+      "key": " ",
+      "keyColor": "#DD7878",
+    },
+    {
+      "type": "packages",
+      "format": "{} (pacman)",
+      "key": " ",
+      "keyColor": "#DD7878",
+    },
+    {
+      "type": "cpu",
+      "key": " ",
+      "keyColor": "#DD7878",
+      "format": "{1}",
+      //"temp": false, // 温度を表示しない
+      //"showPeCoreCount": false // コア数の詳細を出さない
+    },
+    {
+      "type": "shell",
+      "key": " ",
+      "keyColor": "#DD7878",
+    },
+    {
+      "type": "terminal",
+      "key": " ",
+      "keyColor": "#DD7878",
+    },
+    {
+      "type": "wm",
+      "key": " ",
+      "keyColor": "#DD7878",
+    },
+    {
+      "type": "uptime",
+      "key": " ",
+      "keyColor": "#DD7878",
+    },
+    // ★追加: Memory (使用量 / 合計 のみにフォーマット)
+    {
+      "type": "memory",
+      "key": " ",
+      "keyColor": "#DD7878",
+      "format": "{1} / {2}",
+    },
+    // ★追加: Storage (ルートディレクトリ / のみを表示)
+    {
+      "type": "disk",
+      "key": " ",
+      "keyColor": "#DD7878",
+      "folders": "/",
+      "format": "{1} / {2}",
+    },
+    {
+      "type": "media",
+      "key": "󰝚 ",
+      "keyColor": "#DD7878",
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;221;120;120}└──────────────────────────────┘{#}",
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle",
+    },
+    "break",
+    "break",
+  ],
+}

@@ -1,0 +1,116 @@
+* {
+    border: none;
+    border-radius: 0;
+    /* UDEV Gothic 35NF を指定 */
+    font-family: "UDEV Gothic 35NF", "Symbols Nerd Font", sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    min-height: 0;
+}
+
+window#waybar {
+    background-color: transparent; /* バー自体の背景は透明にする */
+    color: #ffffff;
+}
+
+/* モジュール共通の見た目（背景色をつけて丸くする） */
+#workspaces,
+#clock,
+#cpu,
+#memory,
+#pulseaudio,
+#network,
+#battery,
+#custom-screenshot,
+#tray,
+#custom-cava,
+#window {
+    background-color: #eff1f5; /* 背景色 (ダークグレー) */
+    color: #ffffff;
+    padding: 4px 6px;
+    margin-top: 2px;
+    margin-bottom: 0px;
+    margin-right: 4px; /* 右側に隙間を作る */
+    border-radius: 12px; /* 角を丸くする */
+    border: 2px solid #dce0e8; /* 枠線 */
+}
+#mpris {
+    background-color: #eff1f5; /* 背景色 (ダークグレー) */
+    color: #ffffff;
+    padding: 4px 10px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    margin-right: 4px;
+    border-radius: 12px;
+    border: 2px solid #dce0e8;
+}
+
+#custom-arch-logo {
+    background: transparent; /* 枠線も背景も透明にする */
+    border: none;
+    box-shadow: none;
+    font-size: 24px; /* ロゴを少し大きく */
+    padding: 2px 6px;
+    margin-right: 4px;
+}
+/* 左端のワークスペースの調整 */
+#workspaces button {
+    padding: 0 5px;
+    color: #ffffff;
+}
+#workspaces button.active {
+    color: #40a02b; /* アクティブなワークスペースを緑色に */
+}
+
+/* 各モジュールの色分け（お好みで） */
+#clock {
+    color: #1e66f5; /* 水色 */
+}
+
+#mpris {
+    color: #ea76cb;
+}
+#cpu {
+    color: #df8e1d; /* 黄色 */
+}
+
+#memory {
+    color: #fe640b; /* オレンジ */
+}
+
+#pulseaudio {
+    color: #8839ef; /* 紫 */
+}
+
+#network {
+    color: #40a02b; /* 緑 */
+}
+
+#custom-screenshot {
+    color: #d20f39;
+}
+/* ~/.config/waybar/style.css */
+
+#custom-cava {
+    /* --- 縦に大きくする --- */
+    /* フォントサイズを上げることでバーが高くなります */
+    /* 現在のバーの高さ(32px)に合わせて 20px 〜 24px くらいがおすすめです */
+    font-size: 20px;
+    font-family: "UDEV Gothic 35NF";
+
+    /* --- 縁と背景を完全に消す --- */
+    background: transparent; /* 背景を透明に */
+    border: none;            /* 枠線 (縁) をなしに */
+    box-shadow: none;        /* 影もなしに */
+    
+    /* 余白の調整 (必要に応じて微調整してください) */
+    padding: 0px;
+    margin: 0px;
+    
+    /* 色はスクリプト側で指定しているのでここでは指定しません */
+}
+#window {
+    background-color: transparent; /* ウィンドウタイトルは背景なしで文字だけにする例 */
+    border: none;
+}
+
