@@ -17,20 +17,21 @@
       "right": 3,
     },
     "color": {
-      "1": "#EA76CB", // Catppuccin Latte Pink
-      "2": "#DD7878", // Catppuccin Latte Flamingo
-      "3": "#D20F39", // Catppuccin Latte Red
-      "4": "#E64553", // Catppuccin Latte Maroon
-      "5": "#FE640B", // Catppuccin Latte Peach
-      "6": "#DF8E1D", // Catppuccin Latte Yellow
-      "7": "#40A02B", // Catppuccin Latte Green
+      "1": "magenta", // Pink (Mocha/Latte)
+      "2": "38;5;17", // Rosewater (palette 17)
+      "3": "red", // Red
+      "4": "light_red", // Bright Red
+      "5": "38;5;16", // Peach (palette 16)
+      "6": "yellow", // Yellow
+      "7": "green", // Green
     },
   },
   "display": {
     "separator": " ",
     "color": {
-      "output": "#4C4F69", // Catppuccin Latte Text
-      "title": "#DD7878", // Catppuccin Latte Flamingo
+      // Output follows terminal default foreground (light on dark glass, deep ink on white glass).
+      "title": "red",
+      "keys": "red",
     },
   },
   "modules": [
@@ -41,34 +42,34 @@
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;221;120;120}┌──────────────────────────────┐{#}",
+      "format": "{#red}┌──────────────────────────────┐{#}",
     },
     {
       "type": "os",
       "key": " ",
-      "keyColor": "#DD7878", // Catppuccin Latte Flamingo
+      "keyColor": "red", // Catppuccin Latte Flamingo
     },
     {
       "type": "host",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
       "format": "{3}",
     },
     {
       "type": "kernel",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     {
       "type": "packages",
       "format": "{} (pacman)",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     {
       "type": "cpu",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
       "format": "{1}",
       //"temp": false, // 温度を表示しない
       //"showPeCoreCount": false // コア数の詳細を出さない
@@ -76,46 +77,46 @@
     {
       "type": "shell",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     {
       "type": "terminal",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     {
       "type": "wm",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     {
       "type": "uptime",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     // ★追加: Memory (使用量 / 合計 のみにフォーマット)
     {
       "type": "memory",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
       "format": "{1} / {2}",
     },
     // ★追加: Storage (ルートディレクトリ / のみを表示)
     {
       "type": "disk",
       "key": " ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
       "folders": "/",
       "format": "{1} / {2}",
     },
     {
       "type": "media",
       "key": "󰝚 ",
-      "keyColor": "#DD7878",
+      "keyColor": "red",
     },
     {
       "type": "custom",
-      "format": "{#38;2;221;120;120}└──────────────────────────────┘{#}",
+      "format": "{#red}└──────────────────────────────┘{#}",
     },
     "break",
     {

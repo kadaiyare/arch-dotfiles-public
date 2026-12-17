@@ -498,3 +498,6 @@ hl.layer_rule({
 -- Disabled: HyprGlass loading recursively reloads the config on Hyprland 0.57.0,
 -- causing a stack overflow during login. Native compositor blur remains active.
 -- dofile(os.getenv("HOME") .. "/.config/hypr/frost-glass.lua")
+
+-- Adaptive frosted glass for foot per workspace wallpaper.
+dofile(os.getenv("HOME") .. "/.config/hypr/foot-adaptive-glass.lua")

@@ -20,7 +20,7 @@ PanelWindow {
     readonly property bool interactive: expanded && ShellMotion.mode !== "notification"
     readonly property bool motion: Config.runtime.appearance.animations.enabled
     readonly property int barHeight: ConfigResolver.bar(displayName).density
-    readonly property real compactWidth: Math.min(Mpris.activePlayer ? 440 : 384, screen.width - ShellMotion.leftWidth - ShellMotion.rightWidth - 100)
+    readonly property real compactWidth: Math.min(Mpris.activePlayer ? 484 : 420, screen.width - ShellMotion.leftWidth - ShellMotion.rightWidth - 100)
     property real progress: expanded ? 1 : 0
     property date calendarDate: new Date()
     readonly property int firstDay: new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1).getDay()
@@ -94,12 +94,12 @@ PanelWindow {
             opacity: 1 - Math.min(1, window.progress * 3)
             visible: opacity > 0
             Item {
-                width: 109; height: window.barHeight
+                width: 143; height: window.barHeight
                 SpectrumBars { visible: !Mpris.activePlayer; mirrored: true; anchors.centerIn: parent }
-                StyledText { visible: !!Mpris.activePlayer; x: 28; width: 81; height: parent.height; text: Mpris.title; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter; font.pixelSize: 11; animate: false }
+                StyledText { visible: !!Mpris.activePlayer; x: 20; width: 123; height: parent.height; text: Mpris.title; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter; font.pixelSize: 11; animate: false }
             }
             StyledText { text: Time.format("MM/dd  HH:mm"); height: window.barHeight; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; font.pixelSize: 14; animate: false }
-            Item { width: 109; height: window.barHeight; SpectrumBars { anchors.centerIn: parent } }
+            Item { width: 143; height: window.barHeight; SpectrumBars { anchors.centerIn: parent } }
         }
 
         MouseArea {
@@ -107,7 +107,7 @@ PanelWindow {
             enabled: !window.expanded
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => ShellMotion.toggle(mouse.button === Qt.RightButton || (Mpris.activePlayer && mouse.x < 144) ? "media" : "calendar", window.displayName)
+            onClicked: mouse => ShellMotion.toggle(mouse.button === Qt.RightButton || (Mpris.activePlayer && mouse.x < 180) ? "media" : "calendar", window.displayName)
             onWheel: wheel => { if (Mpris.activePlayer) { if (wheel.angleDelta.y > 0) Mpris.next(); else Mpris.previous(); } }
         }
 

@@ -14,11 +14,11 @@ GTK 3/4の `settings.ini` と `org.gnome.desktop.interface` のカーソル設�
 ロック画面もCatppuccin Latteの白いすりガラスに揃えています。
 左側の半透明カードに時計・日付・認証欄を配置し、ユーザー名は表示しません。
 背景は `assets/lockscreen-fhd.jpg`（1920×1080、約289KB）を使用します。
-`~/Pictures/FBNCG63.jpeg` の原本（10000×5625、約25MB）は変更していません。
+原本の壁紙画像（`<path-to-wallpaper.jpg>`）は変更していません。
 再生成する場合は、リポジトリのルートで次を実行します。
 
 ```sh
-magick ~/Pictures/FBNCG63.jpeg -auto-orient -resize '1920x1080>' -strip \
+magick <path-to-wallpaper.jpg> -auto-orient -resize '1920x1080>' -strip \
   -sampling-factor 4:2:0 -interlace Plane -quality 86 hypr/assets/lockscreen-fhd.jpg
 ```
 
@@ -210,3 +210,8 @@ Super+WでNucleus Shellの背景選択画面を開きます。選んだ画像は
 バーの月／太陽アイコンで、対応アプリのテーマをまとめて切り替えます。
 `catppuccin-theme` コマンドも利用できます。対象と初回設定は `../theme-switch/README.md` を参照してください。
 `catppuccin-theme.lua` は選択中の枠の色を保持する小さな設定で、共通スクリプトが更新します。
+
+## ワークスペース壁紙連動の適応すりガラス
+
+`hyprland.lua` の末尾で `foot-adaptive-glass.lua` を読み込み、`~/.local/bin/foot-workspace-glass` を呼び出しています。
+現在のワークスペースに設定された Nucleus 壁紙の輝度に応じて、`foot`、`Luma Music`、`Zed` をダークスモークガラスとホワイトガラスの間で自動切り替えします。

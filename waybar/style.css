@@ -25,24 +25,24 @@ window#waybar {
 #tray,
 #custom-cava,
 #window {
-    background-color: #eff1f5; /* 背景色 (ダークグレー) */
+    background-color: #1e1e2e; /* 背景色 (ダークグレー) */
     color: #ffffff;
     padding: 4px 6px;
     margin-top: 2px;
     margin-bottom: 0px;
     margin-right: 4px; /* 右側に隙間を作る */
     border-radius: 12px; /* 角を丸くする */
-    border: 2px solid #dce0e8; /* 枠線 */
+    border: 2px solid #11111b; /* 枠線 */
 }
 #mpris {
-    background-color: #eff1f5; /* 背景色 (ダークグレー) */
+    background-color: #1e1e2e; /* 背景色 (ダークグレー) */
     color: #ffffff;
     padding: 4px 10px;
     margin-top: 2px;
     margin-bottom: 2px;
     margin-right: 4px;
     border-radius: 12px;
-    border: 2px solid #dce0e8;
+    border: 2px solid #11111b;
 }
 
 #custom-arch-logo {
@@ -59,35 +59,35 @@ window#waybar {
     color: #ffffff;
 }
 #workspaces button.active {
-    color: #40a02b; /* アクティブなワークスペースを緑色に */
+    color: #a6e3a1; /* アクティブなワークスペースを緑色に */
 }
 
 /* 各モジュールの色分け（お好みで） */
 #clock {
-    color: #1e66f5; /* 水色 */
+    color: #89b4fa; /* 水色 */
 }
 
 #mpris {
-    color: #ea76cb;
+    color: #f5c2e7;
 }
 #cpu {
-    color: #df8e1d; /* 黄色 */
+    color: #f9e2af; /* 黄色 */
 }
 
 #memory {
-    color: #fe640b; /* オレンジ */
+    color: #fab387; /* オレンジ */
 }
 
 #pulseaudio {
-    color: #8839ef; /* 紫 */
+    color: #cba6f7; /* 紫 */
 }
 
 #network {
-    color: #40a02b; /* 緑 */
+    color: #a6e3a1; /* 緑 */
 }
 
 #custom-screenshot {
-    color: #d20f39;
+    color: #f38ba8;
 }
 /* ~/.config/waybar/style.css */
 

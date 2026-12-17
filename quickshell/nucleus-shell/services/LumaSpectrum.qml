@@ -8,6 +8,7 @@ import qs.config
 Singleton {
     id: root
 
+    readonly property int bandCount: 48
     readonly property var lumaPlayer: {
         const players = Media.Mpris.players.values.filter(p => p.dbusName.startsWith("org.mpris.MediaPlayer2.luma.instance"));
         return players.find(p => p.playbackState === Media.MprisPlaybackState.Playing) ?? players[0] ?? null;
@@ -18,7 +19,7 @@ Singleton {
     readonly property bool shouldRun: Config.initialized && Config.runtime.bar.enabled
         && Config.runtime.appearance.animations.enabled && playing && processId !== ""
     readonly property bool running: analyzer.running
-    property var levels: Array(16).fill(0)
+    property var levels: Array(bandCount).fill(0)
     property bool hasFrames: false
     property double lastFrame: 0
     property int receivedFrames: 0
@@ -26,7 +27,7 @@ Singleton {
     property int failures: 0
 
     function reset() {
-        levels = Array(16).fill(0);
+        levels = Array(bandCount).fill(0);
         hasFrames = false;
         lastFrame = 0;
     }
@@ -46,7 +47,7 @@ Singleton {
             return;
         }
         const parts = line.split(";");
-        if (parts.length !== 16)
+        if (parts.length !== root.bandCount)
             return;
         const values = parts.map(value => Number(value));
         if (values.some(value => !Number.isFinite(value) || value < 0 || value > 1000))
@@ -110,6 +111,7 @@ Singleton {
         function status(): string {
             return JSON.stringify({player: root.playerName, playing: root.playing,
                 running: root.running, hasFrames: root.hasFrames,
+                bands: root.bandCount,
                 frames: root.receivedFrames, levels: root.levels,
                 error: root.error, analyzerPid: analyzer.processId});
         }

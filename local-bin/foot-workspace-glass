@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+"""Switch foot, Luma Music, and Zed themes based on Hyprland workspace wallpaper brightness."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+
+
+def get_threshold() -> float:
+    """Return the luminance threshold above which white glass (light) is used."""
+    try:
+        return float(os.environ.get("FOOT_GLASS_THRESHOLD", "0.55"))
+    except ValueError:
+        return 0.55
+
+
+def xdg_config_home() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def xdg_cache_home() -> Path:
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+
+
+def runtime_dir() -> Path:
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
+
+
+def load_json(path: Path, default):
+    if not path.is_file():
+        return default
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def atomic_write_json(path: Path, data) -> None:
+    atomic_write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def normalize_wallpaper_path(raw: str | None) -> Path | None:
+    """Convert a file:// URI or filesystem path string into a Path."""
+    if not raw:
+        return None
+    if raw.startswith("file://"):
+        parsed = urllib.parse.urlparse(raw)
+        path_str = urllib.parse.unquote(parsed.path)
+        return Path(path_str).expanduser()
+    return Path(urllib.parse.unquote(raw)).expanduser()
+
+
+def load_background_config(config_home: Path) -> tuple[dict[str, str], str | None]:
+    """Read per-workspace wallpaper map and fallback wallpaper from Nucleus configuration."""
+    cfg_path = config_home / "nucleus-shell/config/configuration.json"
+    data = load_json(cfg_path, {})
+    bg = data.get("appearance", {}).get("background", {})
+    workspaces = {
+        str(k): str(v)
+        for k, v in (bg.get("workspaces") or {}).items()
+        if v
+    }
+    fallback = None
+    for key in ("path", "defaultPath"):
+        candidate = bg.get(key)
+        if candidate:
+            wp = normalize_wallpaper_path(str(candidate))
+            if wp is not None and wp.is_file():
+                fallback = str(candidate)
+                break
+            if fallback is None:
+                fallback = str(candidate)
+    return workspaces, fallback
+
+
+def load_overrides(config_home: Path) -> dict[str, str]:
+    """Read optional per-workspace manual mode overrides ('dark' or 'light')."""
+    path = config_home / "foot/workspace-glass-overrides.json"
+    data = load_json(path, {})
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(k): str(v)
+        for k, v in data.items()
+        if v in ("dark", "light")
+    }
+
+
+def measure_luminance(path: Path, cache: dict) -> tuple[float | None, int, bool]:
+    """Return (mean_luminance_0_to_1, mtime_ns, cache_dirty) using cached magick output."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None, 0, False
+
+    key = str(path)
+    entry = cache.get(key)
+    if (
+        isinstance(entry, dict)
+        and entry.get("mtime_ns") == st.st_mtime_ns
+        and entry.get("size") == st.st_size
+        and isinstance(entry.get("mean"), (int, float))
+    ):
+        return float(entry["mean"]), st.st_mtime_ns, False
+
+    try:
+        proc = subprocess.run(
+            [
+                "magick",
+                key,
+                "-resize",
+                "64x64!",
+                "-colorspace",
+                "Gray",
+                "-format",
+                "%[fx:mean]",
+                "info:",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if proc.returncode != 0:
+            return None, st.st_mtime_ns, False
+        mean = float(proc.stdout.strip())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None, st.st_mtime_ns, False
+
+    cache[key] = {"mtime_ns": st.st_mtime_ns, "size": st.st_size, "mean": mean}
+    return mean, st.st_mtime_ns, True
+
+
+def resolve_workspace_mode(
+    ws_name: str,
+    workspaces: dict[str, str],
+    fallback: str | None,
+    overrides: dict[str, str],
+    cache: dict,
+    threshold: float,
+) -> tuple[str, str, int, float | None, bool]:
+    """Determine 'dark' or 'light' glass mode for a workspace name."""
+    ws_key = str(ws_name)
+    if ws_key in overrides:
+        return overrides[ws_key], "override", 0, None, False
+
+    raw = workspaces.get(ws_key) or fallback
+    wp = normalize_wallpaper_path(raw)
+    if wp is None or not wp.is_file():
+        return "dark", str(wp) if wp else "", 0, None, False
+
+    mean, mtime_ns, dirty = measure_luminance(wp, cache)
+    if mean is None:
+        return "dark", str(wp), mtime_ns, None, dirty
+
+    mode = "light" if mean >= threshold else "dark"
+    return mode, str(wp), mtime_ns, mean, dirty
+
+
+def is_signalable_glass_pid(pid: int) -> bool:
+    """Verify pid belongs to a normal user foot or luma-music process."""
+    if pid <= 0:
+        return False
+    proc_dir = Path(f"/proc/{pid}")
+    try:
+        if proc_dir.stat().st_uid != os.getuid():
+            return False
+        comm = (proc_dir / "comm").read_text(encoding="utf-8", errors="replace").strip()
+        if comm == "foot":
+            cmdline = (proc_dir / "cmdline").read_bytes()
+            return b"nucleus-dropdown-terminal" not in cmdline
+        return comm == "luma-music"
+    except OSError:
+        return False
+
+
+def is_normal_foot_pid(pid: int) -> bool:
+    """Backward-compatible alias checking whether pid can receive glass signals."""
+    return is_signalable_glass_pid(pid)
+
+
+def prune_state(state: dict) -> dict:
+    """Drop state entries for PIDs that no longer exist while preserving 'zed'."""
+    if not isinstance(state, dict):
+        return {}
+    return {
+        key: val
+        for key, val in state.items()
+        if key == "zed" or (key.isdigit() and Path(f"/proc/{key}").exists())
+    }
+
+
+def jsonc_spans(text: str) -> tuple[int, dict[str, tuple[int, int]]]:
+    """Locate top-level JSONC object value spans while ignoring comments and trailing commas."""
+    decoder = json.JSONDecoder()
+
+    def skip(i: int) -> int:
+        while i < len(text):
+            if text[i].isspace():
+                i += 1
+            elif text.startswith("//", i):
+                end = text.find("\n", i + 2)
+                i = len(text) if end < 0 else end + 1
+            elif text.startswith("/*", i):
+                end = text.find("*/", i + 2)
+                if end < 0:
+                    raise ValueError("Unterminated JSONC comment")
+                i = end + 2
+            else:
+                break
+        return i
+
+    opening = skip(0)
+    if text[opening : opening + 1] != "{":
+        raise ValueError("Expected a JSON object")
+    i, spans = opening + 1, {}
+    while True:
+        i = skip(i)
+        if text[i : i + 1] == "}":
+            return opening, spans
+        key, end = decoder.raw_decode(text, i)
+        if not isinstance(key, str) or key in spans:
+            raise ValueError("Invalid or duplicate JSON key")
+        i = skip(end)
+        if text[i : i + 1] != ":":
+            raise ValueError("Missing JSON colon")
+        start = i = skip(i + 1)
+        if text[i : i + 1] in ("{", "["):
+            depth = 0
+            while i < len(text):
+                i = skip(i)
+                if i >= len(text):
+                    break
+                if text[i] == '"':
+                    _, i = decoder.raw_decode(text, i)
+                    continue
+                if text[i] in "{[":
+                    depth += 1
+                elif text[i] in "}]":
+                    depth -= 1
+                    if depth == 0:
+                        i += 1
+                        break
+                i += 1
+            if depth:
+                raise ValueError("Unbalanced JSON value")
+        else:
+            _, i = decoder.raw_decode(text, i)
+        spans[key] = (start, i)
+        i = skip(i)
+        if text[i : i + 1] == ",":
+            i += 1
+        elif text[i : i + 1] != "}":
+            raise ValueError("Missing JSON comma")
+
+
+def patch_jsonc_object_fields(text: str, updates: dict[str, dict[str, str]]) -> str:
+    """Update string fields inside nested JSONC object values while preserving comments."""
+    opening, top_spans = jsonc_spans(text)
+    replacements: list[tuple[int, int, str]] = []
+    missing_top: list[tuple[str, dict[str, str]]] = []
+
+    for top_key, inner_updates in updates.items():
+        if top_key not in top_spans:
+            missing_top.append((top_key, inner_updates))
+            continue
+        val_start, val_end = top_spans[top_key]
+        subtext = text[val_start:val_end]
+        if subtext.lstrip().startswith("{"):
+            sub_open, sub_spans = jsonc_spans(subtext)
+            for inner_key, inner_val in inner_updates.items():
+                encoded = json.dumps(inner_val, ensure_ascii=False)
+                if inner_key in sub_spans:
+                    s, e = sub_spans[inner_key]
+                    replacements.append((val_start + s, val_start + e, encoded))
+                else:
+                    insert_pos = val_start + sub_open + 1
+                    suffix = "," if sub_spans else ""
+                    replacements.append((insert_pos, insert_pos, f' {json.dumps(inner_key)}: {encoded}{suffix}'))
+        else:
+            fallback_obj = {
+                **inner_updates,
+                "light": "Catppuccin Latte",
+                "dark": "Catppuccin Mocha",
+            }
+            replacements.append((val_start, val_end, json.dumps(fallback_obj, ensure_ascii=False)))
+
+    for start, end, value in sorted(replacements, key=lambda item: (item[0], item[1]), reverse=True):
+        text = text[:start] + value + text[end:]
+
+    if missing_top:
+        entries = ",\n".join(
+            f"  {json.dumps(k)}: "
+            + json.dumps({**v, "light": "Catppuccin Latte", "dark": "Catppuccin Mocha"}, ensure_ascii=False)
+            for k, v in missing_top
+        )
+        text = text[: opening + 1] + "\n" + entries + ("," if top_spans else "") + "\n" + text[opening + 1 :]
+    return text
+
+
+def patch_zed_theme_mode(config_home: Path, mode: str) -> bool:
+    """Update theme.mode and icon_theme.mode in Zed settings.json without losing comments."""
+    zed_path = config_home / "zed/settings.json"
+    if not zed_path.is_file():
+        return False
+    target = zed_path.resolve()
+    text = target.read_text(encoding="utf-8")
+    try:
+        updated = patch_jsonc_object_fields(
+            text,
+            {
+                "theme": {"mode": mode},
+                "icon_theme": {"mode": mode},
+            },
+        )
+    except ValueError as exc:
+        print(f"Failed to update Zed settings.json: {exc}", file=sys.stderr)
+        return False
+    if updated == text:
+        return False
+    atomic_write_text(target, updated)
+    return True
+
+
+def apply_zed(
+    config_home: Path,
+    ws_name: str,
+    mode: str,
+    wp_path: str,
+    mtime_ns: int,
+    state: dict,
+    force: bool,
+) -> tuple[bool, bool]:
+    """Sync Zed's light/dark mode when workspace/wallpaper signature changes."""
+    signature = {
+        "workspace": str(ws_name),
+        "wallpaper": wp_path,
+        "mtime_ns": mtime_ns,
+        "mode": mode,
+    }
+    if not force and state.get("zed") == signature:
+        return False, False
+    changed = patch_zed_theme_mode(config_home, mode)
+    state["zed"] = signature
+    return changed, True
+
+
+def apply_to_pids(
+    pids: list[int],
+    ws_name: str,
+    mode: str,
+    wp_path: str,
+    mtime_ns: int,
+    state: dict,
+    force: bool,
+) -> tuple[list[int], bool]:
+    """Signal foot / luma-music PIDs with SIGUSR1 (dark) or SIGUSR2 (light)."""
+    sig = signal.SIGUSR2 if mode == "light" else signal.SIGUSR1
+    signature = {
+        "workspace": str(ws_name),
+        "wallpaper": wp_path,
+        "mtime_ns": mtime_ns,
+        "mode": mode,
+    }
+    signaled: list[int] = []
+    state_dirty = False
+
+    for pid in pids:
+        if not is_signalable_glass_pid(pid):
+            continue
+        pid_key = str(pid)
+        if not force and state.get(pid_key) == signature:
+            continue
+        try:
+            os.kill(pid, sig)
+        except OSError:
+            continue
+        state[pid_key] = signature
+        state_dirty = True
+        signaled.append(pid)
+
+    return signaled, state_dirty
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pid", type=int, help="Target single foot or luma-music PID")
+    parser.add_argument("--pids", help="Comma-separated foot/luma-music PIDs")
+    parser.add_argument("--zed", action="store_true", help="Sync Zed theme.mode for workspace")
+    parser.add_argument("--workspace", help="Hyprland workspace name")
+    parser.add_argument(
+        "--sync-all",
+        action="store_true",
+        help="Sync all running foot, luma-music, and Zed windows via hyprctl",
+    )
+    parser.add_argument(
+        "--status",
+        action="store_true",
+        help="Show resolved mode and brightness per workspace without signaling",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Apply even if workspace/wallpaper signature is unchanged",
+    )
+    return parser.parse_args(argv)
+
+
+def run_status(
+    workspaces: dict[str, str],
+    fallback: str | None,
+    overrides: dict[str, str],
+    cache: dict,
+    threshold: float,
+) -> tuple[int, bool]:
+    """Print workspace brightness and selected glass mode."""
+    names = sorted(
+        workspaces.keys(),
+        key=lambda s: (0, int(s)) if s.isdigit() else (1, s),
+    )
+    cache_dirty = False
+    print(f"Threshold: {threshold:.2f} (mean >= threshold -> light, else dark)")
+    print(f"{'WS':<10} {'Mode':<6} {'Mean':<6} {'Wallpaper'}")
+    for name in names:
+        mode, wp_path, _, mean, dirty = resolve_workspace_mode(
+            name, workspaces, fallback, overrides, cache, threshold
+        )
+        cache_dirty = cache_dirty or dirty
+        mean_str = f"{mean:.3f}" if mean is not None else "n/a"
+        wp_label = Path(wp_path).name if wp_path and wp_path != "override" else (wp_path or "-")
+        print(f"{name:<10} {mode:<6} {mean_str:<6} {wp_label}")
+
+    if fallback is not None:
+        mode, wp_path, _, mean, dirty = resolve_workspace_mode(
+            "__default__", {}, fallback, overrides, cache, threshold
+        )
+        cache_dirty = cache_dirty or dirty
+        mean_str = f"{mean:.3f}" if mean is not None else "n/a"
+        wp_label = Path(wp_path).name if wp_path else "-"
+        print(f"{'default':<10} {mode:<6} {mean_str:<6} {wp_label}")
+    return 0, cache_dirty
+
+
+def run_sync_all(
+    config_home: Path,
+    workspaces: dict[str, str],
+    fallback: str | None,
+    overrides: dict[str, str],
+    cache: dict,
+    state: dict,
+    threshold: float,
+    force: bool,
+) -> tuple[int, bool, bool]:
+    """Query hyprctl clients and sync running foot, luma-music, and Zed windows."""
+    try:
+        proc = subprocess.run(
+            ["hyprctl", "clients", "-j"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if proc.returncode != 0:
+            print(proc.stderr.strip() or "hyprctl failed", file=sys.stderr)
+            return 1, False, False
+        clients = json.loads(proc.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        print(f"Failed to query Hyprland clients: {exc}", file=sys.stderr)
+        return 1, False, False
+
+    active_ws_name = None
+    try:
+        ws_proc = subprocess.run(
+            ["hyprctl", "activeworkspace", "-j"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if ws_proc.returncode == 0:
+            active_ws_name = (json.loads(ws_proc.stdout) or {}).get("name")
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        pass
+
+    grouped: dict[str, list[int]] = {}
+    zed_clients: list[dict] = []
+    for client in clients:
+        cls = client.get("class")
+        ws_name = (client.get("workspace") or {}).get("name")
+        if cls in ("foot", "io.github.luma-music"):
+            pid = client.get("pid")
+            if isinstance(pid, int) and pid > 0 and ws_name:
+                grouped.setdefault(str(ws_name), []).append(pid)
+        elif cls == "dev.zed.Zed" and ws_name:
+            zed_clients.append(client)
+
+    cache_dirty = False
+    state_dirty = False
+    for ws_name, pids in grouped.items():
+        mode, wp_path, mtime_ns, _, c_dirty = resolve_workspace_mode(
+            ws_name, workspaces, fallback, overrides, cache, threshold
+        )
+        cache_dirty = cache_dirty or c_dirty
+        _, s_dirty = apply_to_pids(pids, ws_name, mode, wp_path, mtime_ns, state, force)
+        state_dirty = state_dirty or s_dirty
+
+    if zed_clients:
+        chosen = next(
+            (c for c in zed_clients if (c.get("workspace") or {}).get("name") == active_ws_name),
+            min(zed_clients, key=lambda c: c.get("focusHistoryID", 999999)),
+        )
+        zed_ws = str((chosen.get("workspace") or {}).get("name"))
+        mode, wp_path, mtime_ns, _, c_dirty = resolve_workspace_mode(
+            zed_ws, workspaces, fallback, overrides, cache, threshold
+        )
+        cache_dirty = cache_dirty or c_dirty
+        _, z_dirty = apply_zed(config_home, zed_ws, mode, wp_path, mtime_ns, state, force)
+        state_dirty = state_dirty or z_dirty
+
+    return 0, cache_dirty, state_dirty
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    config_home = xdg_config_home()
+    cache_path = xdg_cache_home() / "foot-workspace-glass/luminance.json"
+    state_path = runtime_dir() / "foot-workspace-glass-state.json"
+    lock_path = runtime_dir() / "foot-workspace-glass.lock"
+
+    threshold = get_threshold()
+    workspaces, fallback = load_background_config(config_home)
+    overrides = load_overrides(config_home)
+
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("w", encoding="utf-8") as lock_fh:
+        fcntl.flock(lock_fh, fcntl.LOCK_EX)
+
+        cache = load_json(cache_path, {})
+        if not isinstance(cache, dict):
+            cache = {}
+
+        if args.status:
+            rc, cache_dirty = run_status(workspaces, fallback, overrides, cache, threshold)
+            if cache_dirty:
+                atomic_write_json(cache_path, cache)
+            return rc
+
+        raw_state = load_json(state_path, {})
+        state = prune_state(raw_state)
+        state_dirty = len(state) != (len(raw_state) if isinstance(raw_state, dict) else 0)
+        cache_dirty = False
+
+        if args.sync_all:
+            rc, c_dirty, s_dirty = run_sync_all(
+                config_home,
+                workspaces,
+                fallback,
+                overrides,
+                cache,
+                state,
+                threshold,
+                force=True if not args.force else args.force,
+            )
+            cache_dirty = cache_dirty or c_dirty
+            state_dirty = state_dirty or s_dirty
+        elif args.workspace is not None:
+            pids: list[int] = []
+            if args.pid is not None:
+                pids.append(args.pid)
+            if args.pids:
+                for part in args.pids.split(","):
+                    part = part.strip()
+                    if part.isdigit():
+                        pids.append(int(part))
+            if pids or args.zed:
+                mode, wp_path, mtime_ns, _, c_dirty = resolve_workspace_mode(
+                    args.workspace, workspaces, fallback, overrides, cache, threshold
+                )
+                cache_dirty = cache_dirty or c_dirty
+                if pids:
+                    _, s_dirty = apply_to_pids(
+                        pids, args.workspace, mode, wp_path, mtime_ns, state, args.force
+                    )
+                    state_dirty = state_dirty or s_dirty
+                if args.zed:
+                    _, z_dirty = apply_zed(
+                        config_home, args.workspace, mode, wp_path, mtime_ns, state, args.force
+                    )
+                    state_dirty = state_dirty or z_dirty
+            rc = 0
+        else:
+            print("Specify --status, --sync-all, or --workspace with --pid/--pids/--zed.", file=sys.stderr)
+            rc = 2
+
+        if cache_dirty:
+            atomic_write_json(cache_path, cache)
+        if state_dirty:
+            atomic_write_json(state_path, state)
+        return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -14,7 +14,7 @@
 2026-10-28、Quickshell 0.3.2 / PipeWire 1.6.10 / Hyprland 0.56.2で確認。無音の実ストリーム3本で2アプリへの集約、他アプリへの非干渉、音量制限、ミュート／解除、仮想出力の追加・選択・復帰・削除、再生終了時の一覧更新を検証した。テスト後は元の出力・音量を維持して仮想デバイスを削除する。
 
 ```sh
-python ~/arch-dotfiles/quickshell/nucleus-shell/tests/audio-mixer-smoke.py \
+python ./quickshell/nucleus-shell/tests/audio-mixer-smoke.py \
   --report /tmp/audio-mixer-smoke.json
 ```
 

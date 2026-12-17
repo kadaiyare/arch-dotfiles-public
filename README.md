@@ -18,6 +18,7 @@ Hyprland・Nucleus Shellと、白いすりガラス＋Catppuccin Latteの設定�
 | `sddm/latte-glass/` | `/usr/share/sddm/themes/latte-glass/`（[配置手順](sddm/README.md)） |
 | `power/tlp/90-desktop-balanced.conf` | `/etc/tlp.d/90-desktop-balanced.conf`（[電源設定](power/README.md)） |
 | `libinput-gestures.conf` | `~/.config/libinput-gestures.conf` |
+| `local-bin/foot-workspace-glass` | `~/.local/bin/foot-workspace-glass` |
 | `pear/themes/` | `~/.config/YouTube Music/themes/` |
 | `quickshell/nucleus-shell/` | `~/.config/quickshell/nucleus-shell/` に上書きする変更部分 |
 
@@ -25,8 +26,9 @@ Hyprland・Nucleus Shellと、白いすりガラス＋Catppuccin Latteの設定�
 
 ## 外観
 
-- foot・Zed・Pear: 白32%の背景と、公式Catppuccin Latteの文字色。
-- foot: フォントサイズ20、マウススクロール倍率9.0。ドロップダウン端末は従来の配色を維持。
+- foot・Zed・Pear: 白32%の背景と、公式Catppuccin Latteの文字色。加えて `hypr/foot-adaptive-glass.lua` と `foot-workspace-glass` により、`foot`・`Luma Music`・`Zed` はワークスペース壁紙の輝度に応じてダークスモークガラスとホワイトガラスを自動切り替えします。
+- foot: フォントサイズ20、マウススクロール倍率9.0。`Ctrl+Shift+T` で手動の明暗切り替えも可能。ドロップダウン端末は従来の配色を維持。
+- fastfetch: 端末の標準前景／ANSIパレットに追従する配色。
 - Starship: Latte Powerline。フォルダー・プロジェクト・言語の記号、Git差分、実行時間、ジョブ・終了状態を表示。Git操作状態は非表示。
 - Rofi: Super+Rはアイコングリッド、3本指下スワイプはSpotlight風の一覧。検索欄のラベルやモードタブは非表示、起動履歴順を使用。
 - Thunar: GTKの背景だけを透過し、文字とアイコンは不透明。白32%を基調にファイル一覧を少し白くし、選択色はラベンダー。
